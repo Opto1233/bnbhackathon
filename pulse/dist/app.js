@@ -20,7 +20,7 @@ function readStore(key,valid){
 const initialState=readStore(stateKey,v=>v&&['channels','clips','closed','saves','likes','reposts'].every(k=>Array.isArray(v[k]))&&v.channels.every(c=>c&&typeof c.name==='string'&&Array.isArray(c.followers))&&v.clips.every(c=>c&&typeof c.title==='string'&&Array.isArray(c.views)&&v.channels.some(ch=>ch.id===c.owner)));
 let s={...seed(),...initialState}, period=0, category=2, metric=0, tab=0,side='buy', query='',observer, uploadDB, urls={},noticeTimer;
 const privateDefaults={likes:[],reposts:[],saves:[],messages:{},reports:{},watchlist:[],demoCommentLikes:[],profileFollows:{}};
-let accountScope,communityReady=false,communityFailed=false,community={moments:[],comments:[],reactions:[],messages:[]},communitySerial=0;
+let accountScope,communityReady=false,unavailableCommunity=[],community={moments:[],comments:[],reactions:[],messages:[]},communitySerial=0;
 function switchAccount(){
   const scope=window.pulseWallet.account?.()||myId();
   if(scope===accountScope)return;
@@ -90,8 +90,13 @@ function stats(history,start=cut()){
   return {delta,pct:baseline?delta/baseline*100:null};
 }
 function growth(n){return n===null?'No baseline yet':(n>=0?'+':'')+fmt(n)+'%';}
-function graph(a,mini=false,start=-Infinity){let prev=a.filter(x=>x[0]<=start).at(-1),points=a.filter(x=>x[0]>start);if(Number.isFinite(start))points.unshift([start,prev?.[1]||0]);if(!points.length)points=[[0,0]];let min=Math.min(...points.map(x=>x[1])),max=Math.max(...points.map(x=>x[1])),t=points[0][0],span=points.at(-1)[0]-t||1;let coords=points.map(([x,y])=>[(x-t)/span*200,48-(y-min)/(max-min||1)*43].join(',')).join(' ');return '<svg role="img" aria-label="Trend over time" class="'+(mini?'mini':'chart')+'" viewBox="0 0 200 52" preserveAspectRatio="none"><polygon points="0,52 '+coords+' 200,52" fill="#bfe95013"/><polyline points="'+coords+'" fill="none" stroke="#c9ef61" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';}
-const link=(label,path,cl='link')=>'<a class="'+cl+'" href="#'+esc(path)+'">'+label+'</a>',btn=(label,act,cl='')=>'<button class="'+cl+'" data-act="'+act+'">'+label+'</button>',image=c=>c.shared||c.owner==='me'?'':"background-image:url(media/"+c.id+".jpg)",path=()=>decodeURIComponent(location.hash.slice(1)||'Clips').split('/'),go=p=>{if(path().join('/')===p)render();else location.hash=p;},heading=(name,sub,extra='')=>'<div class="headline"><div><h1>'+name+'</h1><p>'+sub+'</p></div>'+extra+'</div>', chip=(label,act,sel)=>btn(label,act,sel?'selected':'');
+function graph(a,mini=false,start=-Infinity){let prev=a.filter(x=>x[0]<=start).at(-1),points=a.filter(x=>x[0]>start);if(Number.isFinite(start))points.unshift([start,prev?.[1]||0]);if(!points.length)points=[[0,0]];let min=Math.min(...points.map(x=>x[1])),max=Math.max(...points.map(x=>x[1])),t=points[0][0],span=points.at(-1)[0]-t||1;let coords=points.map(([x,y])=>[(x-t)/span*200,48-(y-min)/(max-min||1)*43].join(',')).join(' ');return '<svg role="img" aria-label="Trend over time" class="'+(mini?'mini':'chart')+'" viewBox="0 0 200 52" preserveAspectRatio="none"><polygon points="0,52 '+coords+' 200,52" fill="#ec9a6913"/><polyline points="'+coords+'" fill="none" stroke="#ec9a69" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';}
+function path(){
+  const hash=location.hash.slice(1)||'Clips';
+  try{return decodeURIComponent(hash).split('/');}
+  catch{return hash.split('/');}
+}
+const link=(label,path,cl='link')=>'<a class="'+cl+'" href="#'+esc(path)+'">'+label+'</a>',btn=(label,act,cl='')=>'<button class="'+cl+'" data-act="'+act+'">'+label+'</button>',image=c=>c.shared||c.owner==='me'?'':"background-image:url(media/"+c.id+".jpg)",go=p=>{if(path().join('/')===p)render();else location.hash=p;},heading=(name,sub,extra='')=>'<div class="headline"><div><h1>'+name+'</h1><p>'+sub+'</p></div>'+extra+'</div>', chip=(label,act,sel)=>btn(label,act,sel?'selected':'');
 function cards(items){return items.length?'<div class="cards">'+items.map(c=>{let ch=chan(c.owner),g=stats(c.views,Date.now()-day);return '<article class="card"><button class="tile" aria-label="Play '+esc(c.title)+'" style="'+image(c)+'" data-go="Clips/'+c.id+'"><b>▷ '+fmt(last(c.views))+'</b></button><div class="details"><h3>'+link(esc(c.title),'Clips/'+c.id)+'</h3><small>'+link(esc(ch.name),'Profile/'+ch.id)+'</small><div class="metrics"><span class="positive">'+growth(g.pct)+'</span>'+graph(c.views,true,Date.now()-day)+'</div><small>'+(g.delta==null?'24h change unknown':(g.delta>=0?'+':'')+fmt(g.delta)+' views · 24h')+'</small></div></article>';}).join('')+'</div>':'<p class="muted">No videos here yet.</p>';}
 function market(c){return '<button class="market" data-go="Trading/'+c.id+'"><b class="coin">'+esc(c.coin[0])+'</b><span><strong>$'+esc(c.coin)+'</strong><small>'+esc(c.name)+'</small></span>'+'<b>tBNB</b></button>';}
 function trending(){let items=s.clips.slice().sort((a,b)=>stats(b.views,Date.now()-day).delta-stats(a.views,Date.now()-day).delta),c=items[0];return heading('Trending','Discover the fastest-growing videos and creators.','<span class="muted">◷ &nbsp;24 hours</span>')+'<div class="heroGrid"><article class="hero" style="'+image(c)+'"><span class="tag">↗ &nbsp; TRENDING #1</span><div class="body">'+link(esc(chan(c.owner).name),'Profile/'+c.owner)+'<h2>'+esc(c.title)+'</h2><div class="row">'+link('▶ &nbsp; Play video','Clips/'+c.id,'primary')+'<span>◉ '+fmt(last(c.views))+' views</span></div></div></article><section class="panel"><h2>Creator coins</h2>'+s.channels.filter(c=>c.coin).slice(0,4).map(market).join('')+'</section></div><div class="sectionhead"><h2>Trending videos</h2>'+link('View leaderboard','Search/Leaderboard')+'</div>'+cards(items);}
@@ -145,6 +150,24 @@ function trendingCreators(){
     return exploreProfileLink(creator,creator.name,'+'+fmt(gain)+' views · 24h','Profile/'+id);
   }).join('')+'</section>';
 }
+function exploreVideoRow(reel){
+  const owner=chan(reel.owner);
+  return '<article class="exploreRow">'+link('<strong>'+esc(reel.title)+'</strong><small>'+esc(owner?.name||'')+' · '+fmt(last(reel.views))+' views</small>','Clips/'+reel.id,'exploreTitle')+reelThumb(reel)+'</article>';
+}
+function featuredVideos(reels){
+  const [lead,...rest]=reels.slice(0,exploreLimit);
+  const owner=chan(lead.owner);
+  const tags=reelHashtags(lead).map(tag=>btn(esc(tag),'hashtag:'+esc(tag),'leadTag')).join('');
+  const feature='<article class="exploreLead">'+reelThumb(lead,'leadPoster')+
+    '<h2>'+link(esc(lead.title),'Clips/'+lead.id)+'</h2><p>'+
+    (owner?link(esc(owner.name),'Profile/'+owner.id):'Pulse member')+' · '+fmt(last(lead.views))+' views</p>'+
+    (tags?'<div class="leadTags">'+tags+'</div>':'')+'</article>';
+  const rail=rest.length?'<section class="exploreRail"><h2>Trending videos</h2>'+rest.slice(0,4).map(exploreVideoRow).join('')+'</section>':'';
+  const more=rest.slice(4);
+  return '<div class="exploreWall">'+feature+rail+'</div>'+
+    (more.length?'<section class="moreVideos"><h2>More videos</h2><div>'+more.map(exploreVideoRow).join('')+'</div></section>':'')+
+    (reels.length>exploreLimit?btn('Show more videos','moreExplore','subtle'):'');
+}
 function exploreResults(){
   const q=query.trim().toLowerCase(), matches=(...values)=>values.some(value=>String(value||'').toLowerCase().includes(q));
   if(exploreTab==='following'){
@@ -161,11 +184,9 @@ function exploreResults(){
   const reels=!show('reels')?[]:s.clips.filter(c=>!pausedReelIds.has(c.id)&&matches(c.title,chan(c.owner)?.name,chan(c.owner)?.coin? '$'+chan(c.owner).coin : '',...reelHashtags(c)))
     .sort((a,b)=>stats(b.views,Date.now()-day).delta-stats(a.views,Date.now()-day).delta);
   const channels=exploreTab==='reels'?[]:s.channels.filter(c=>matches(c.name,'@'+handleFor(c),c.coin&&'$'+c.coin));
+  const featured=!q&&reels.length?featuredVideos(reels):'';
   const groups=[
-    ['reels', q?'Videos':'Trending videos',reels.map(reel=>{
-      const owner=chan(reel.owner);
-      return '<article class="exploreRow">'+link('<strong>'+esc(reel.title)+'</strong><small>'+esc(owner?.name||'')+' · '+fmt(last(reel.views))+' views</small>','Clips/'+reel.id,'exploreTitle')+reelThumb(reel)+'</article>';
-    })],
+    ['reels', q?'Videos':'Trending videos',featured?[]:reels.map(exploreVideoRow)],
     ['channels','Channels',!show('channels')?[]:channels.map(c=>exploreProfileLink(c,c.name,fmt(followerTotal(c))+' followers','Profile/'+c.id))],
     ['traders','Traders',!show('traders')?[]:channels.filter(c=>s.closed.some(trade=>trade.owner===c.id)||c.id===myId()&&Object.keys(s.hold).length).map(c=>exploreProfileLink(c,c.name,'','Profile/'+c.id))],
     ['coins','Creator coins',!show('coins')?[]:channels.filter(c=>c.coin).map(c=>exploreProfileLink(c,'$'+c.coin,c.name,'Trading/'+c.id))],
@@ -180,8 +201,8 @@ function exploreResults(){
   let empty=q?'No results found.':'Nothing to explore here yet.';
   if(sharedPending&&sharedProfileStatus==='failed')empty='Could not load shared results.';
   else if(sharedPending)empty='Loading shared results…';
-  return creators+hashtags+(visible.length ? visible.map(([,title,rows])=>'<section><h2>'+title+'</h2>'+rows.slice(0,exploreLimit).join('')+(rows.length>exploreLimit?btn('Show more '+title.toLowerCase(),'moreExplore','subtle'):'')+'</section>').join('')
-    : '<p class="emptyView" role="status">'+empty+'</p>'+
+  return featured+creators+hashtags+(visible.length ? visible.map(([,title,rows])=>'<section><h2>'+title+'</h2>'+rows.slice(0,exploreLimit).join('')+(rows.length>exploreLimit?btn('Show more '+title.toLowerCase(),'moreExplore','subtle'):'')+'</section>').join('')
+    : featured?'':'<p class="emptyView" role="status">'+empty+'</p>'+
       (sharedPending&&sharedProfileStatus==='failed'?btn('Retry','retrySharedProfile','subtle'):''));
 }
 function search(section){
@@ -189,10 +210,9 @@ function search(section){
   const tabs=viewTabs('Explore categories',[
     ['all','For you'],['following','Following'],['reels','Videos'],['channels','Channels'],['traders','Traders'],['coins','Coins'],['leaderboard','Leaderboard']
   ],showLeaderboard?'leaderboard':exploreTab,'explore');
-  const content=showLeaderboard?ranks():
-    '<label class="exploreField"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="Search Pulse" placeholder="Search videos, hashtags, channels, or coins" value="'+esc(query)+'"></label>'+
-    '<div id="exploreResults">'+exploreResults()+'</div>';
-  return '<div class="discovery"><h1>Explore</h1>'+tabs+content+'</div>';
+  const field=showLeaderboard?'':'<label class="exploreField"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="search" type="search" aria-label="Search Pulse" placeholder="Search videos, hashtags, channels, or coins" value="'+esc(query)+'"></label>';
+  return '<div class="discovery"><div class="exploreHeader"><h1>Explore</h1>'+field+'</div>'+tabs+
+    (showLeaderboard?ranks():'<div id="exploreResults">'+exploreResults()+'</div>')+'</div>';
 }
 const socialIcons={
   like:'M12 21S3 16 3 9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 7-9 12-9 12Z',
@@ -291,7 +311,8 @@ function showComments(reel,replyId=''){
     '<button type="button" class="subtle commentHeart" aria-label="Like comment" aria-pressed="'+!!comment.liked+'" data-act="commentLike:'+esc(reel.id)+':'+esc(comment.id)+'">'+reelIcon('like')+'</button></article>';
   const rows=comments.filter(item=>!item.reply).map(item=>entry(item)+comments.filter(child=>child.reply===item.id).map(entry).join('')).join('');
   modal('<section class="commentsSheet"><h2>Comments <small>'+comments.length+'</small></h2>'+
-    '<div class="commentList">'+(rows||'<p class="emptyView">No comments yet. Start the conversation.</p>')+'</div>'+
+    communityNotice('comments','Shared comments could not be refreshed.')+
+    '<div class="commentList">'+(rows||(!unavailableCommunity.includes('comments')?'<p class="emptyView">No comments yet. Start the conversation.</p>':''))+'</div>'+
     (reply?'<p class="replyTo">Replying to '+esc(reply.author)+' '+btn('Cancel','comments:'+reel.id,'subtle')+'</p>':'')+
     '<form id="reelComment" data-reel="'+esc(reel.id)+'" data-reply="'+esc(replyId)+'" class="socialComposer"><input name="text" aria-label="Write a comment" placeholder="Write a comment…" maxlength="400" required><button class="primary">Post</button></form></section>');
   if(reply)$('#reelComment input').focus();
@@ -320,7 +341,7 @@ function inbox(id){
   if(!person){
     const people=contacts.filter(c=>messages(c).length).sort((a,b)=>messages(b).at(-1).time-messages(a).at(-1).time);
     return '<section class="inboxPage"><h1>Inbox</h1>'+link('Find a channel to message','Search')+
-      '<div class="inboxPeople">'+(people.map(c=>link(profileAvatar(c,'socialAvatar')+
+      communityNotice('messages','Shared messages could not be refreshed.')+'<div class="inboxPeople">'+(people.map(c=>link(profileAvatar(c,'socialAvatar')+
         '<span><strong>'+esc(c.name)+'</strong><small>'+esc(messages(c).at(-1).text)+'</small></span>','Inbox/'+c.id,'inboxPerson')).join('')||'<p>No conversations yet.</p>')+'</div></section>';
   }
   const rows=messages(person).map(m=>{
@@ -331,6 +352,7 @@ function inbox(id){
   return '<section class="inboxPage inboxConversation"><div class="inboxTop">'+
     '<a class="chatBack" href="#Inbox" aria-label="Back to Inbox">‹</a>'+profileAvatar(person,'socialAvatar')+
     '<div><h1>'+esc(person.name)+'</h1><small>'+(person.shared?'Private conversation':'Demo chat · This device')+'</small></div></div>'+
+    (person.shared?communityNotice('messages','Shared messages could not be refreshed.'):'')+
     '<div class="chatHistory"><div class="chatDate" hidden></div>'+
     '<div class="inboxThread" tabindex="0" role="log" aria-label="Conversation with '+esc(person.name)+'"><div class="chatMessages">'+
     (rows||'<p class="chatEmpty">Start a conversation.</p>')+'</div></div></div>'+
@@ -358,6 +380,12 @@ function mountChatHistory(previousTop){
   thread.addEventListener('scroll',updateDate,{passive:true});
   updateDate();
 }
+function communityNotice(table,message){
+  return unavailableCommunity.includes(table)?'<p class="muted" role="status">'+message+'</p>':'';
+}
+function communityWriteError(error,fallback){
+  return error.code==='PGRST205'?'This feature is unavailable until the shared database is updated.':error.message||fallback;
+}
 function requireCommunityAccount(){
   if(!shared||window.pulseWallet.signed())return true;
   $('dialog')?.close();go('Login/profile');toast('Sign in to share with other users.');return false;
@@ -372,13 +400,16 @@ async function refreshCommunity(){
   const version=++communitySerial,viewer=myId();
   const data=await shared.community();
   if(viewer!==myId()||version!==communitySerial)return false;
-  const moments=data.moments.map(m=>({id:m.id,clipId:m.clip,name:m.name,time:Number(m.frame_time),description:m.description,frame:m.frame,
+  const next={...community};
+  if(data.moments)next.moments=data.moments.map(m=>({id:m.id,clipId:m.clip,name:m.name,time:Number(m.frame_time),description:m.description,frame:m.frame,
     launcher:chan(m.actor)?.name||'Pulse member',createdAt:Date.parse(m.created_at),published:true}));
-  const comments=data.comments.map(c=>({id:c.id,clip:c.clip,reply:c.reply,author:chan(c.actor)?.name||'Pulse member',text:c.body,
+  if(data.comments)next.comments=data.comments.map(c=>({id:c.id,clip:c.clip,reply:c.reply,author:chan(c.actor)?.name||'Pulse member',text:c.body,
     liked:s.demoCommentLikes.includes(c.id),time:Date.parse(c.created_at)})).sort((a,b)=>a.time-b.time);
-  const next={moments,comments,reactions:data.reactions,messages:data.messages.filter(m=>viewer!=='me'&&(m.actor===viewer||m.recipient===viewer))};
-  const changed=!communityReady||JSON.stringify(community)!==JSON.stringify(next);
-  communityReady=true;communityFailed=false;
+  if(data.reactions)next.reactions=data.reactions;
+  if(data.messages)next.messages=data.messages.filter(m=>viewer!=='me'&&(m.actor===viewer||m.recipient===viewer));
+  const failed=data.unavailable||[];
+  const changed=!communityReady||JSON.stringify(community)!==JSON.stringify(next)||failed.join()!==unavailableCommunity.join();
+  communityReady=true;unavailableCommunity=failed;
   community=next;return changed;
 }
 async function sendSocial(form,data){
@@ -401,10 +432,10 @@ async function sendSocial(form,data){
     else await shared.post('messages',{id:form.dataset.request,recipient:form.dataset.person,body:text});
     if(viewer!==myId())return;
     await refreshCommunity();
-    if(!form.isConnected)return;
+    if(viewer!==myId()||!form.isConnected)return;
     if(reel){showComments(clip(reel));updateCommentCount(reel);}
     else {form.reset();render({latestChat:true});$('#inboxMessage input')?.focus();}
-  }catch(e){formError(form,e.message||'Could not send. Try again.');}
+  }catch(e){formError(form,communityWriteError(e,'Could not send. Try again.'));}
   finally{button.disabled=false;}
 }
 function submitSocial(form,data){
@@ -783,7 +814,8 @@ async function publishSavedMoment(reel,coin,button){
     await refreshCommunity();
     const published=momentFor(reel.id,coin.publishId);
     if(published&&button.isConnected)openMoment(reel,null,published);
-  }catch(error){formError(button.parentElement,error.message||'Could not publish this frame.');}
+    else if(button.isConnected)toast('Moment Coin published. Refresh to see it in the market.');
+  }catch(error){formError(button.parentElement,communityWriteError(error,'Could not publish this frame.'));}
   finally{button.disabled=false;}
 }
 function frameArt(coin,reel){return /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(coin.frame||'')?'background-image:url('+coin.frame+')':image(reel);}
@@ -796,8 +828,9 @@ function momentMarketCap(position){
 function momentMarket(now){
   const moments=s.clips.flatMap(reel=>momentsFor(reel.id).map(coin=>({reel,coin,id:coin.id||reel.id})))
     .filter(({id})=>marketGroup!=='saved'||s.watchlist?.includes('moment-'+id));
-  if(!moments.length)return '';
-  return '<section class="momentMarket"><h2>Moment Coins</h2><p class="marketScope">Demo rows show simulated metrics. OpenFour rows trade on BSC Testnet.</p>'+
+  const notice=communityNotice('moments','Shared Moment Coins could not be refreshed.');
+  if(!moments.length)return notice;
+  return '<section class="momentMarket"><h2>Moment Coins</h2><p class="marketScope">Demo rows show simulated metrics. OpenFour rows trade on BSC Testnet.</p>'+notice+
     moments.map(({reel,coin,id})=>{
       const sampleScope=coin.openFour?null:momentSampleScope(reel,coin);
       return marketRow({
@@ -1050,6 +1083,19 @@ const dockItems=[
   ['Inbox','Inbox','M3 5h18v13H3z M3 6l9 7 9-7'],
   ['Profile','Profile','M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a8 8 0 0 1 16 0v2']
 ];
+function paintNavigation(p,id){
+  for(const item of document.querySelectorAll('.desktopNav a')){
+    if(item.hash==='#'+p)item.setAttribute('aria-current','page');
+    else item.removeAttribute('aria-current');
+  }
+  $('.accountLink').textContent=window.pulseWallet.signed()?'Wallet':'Sign in';
+  $('.dock').innerHTML=dockItems.map(([route,label,icon])=>{
+    if(route==='Clips'&&p==='Clips')return '<button type="button" class="dockItem center active" data-act="create"><span class="dockIcon" aria-hidden="true">＋</span>Create</button>';
+    const active=route===p && (route!=='Profile'||!id||id==='me');
+    const symbol=route==='Trading'?tradeSymbol:'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>';
+    return '<a href="#'+route+'" class="dockItem '+(route==='Clips'?'center ':'')+(active?'active':'')+'" '+(active?'aria-current="page"':'')+'><span class="dockIcon">'+symbol+'</span>'+label+'</a>';
+  }).join('');
+}
 function loginScreen(){
   return '<section class="loginCard"><div class="loginArt" aria-hidden="true"></div><div class="loginBody"><h1>Wallet sign-in</h1><p>Use your wallet to trade creator coins on BSC Testnet.</p><div id="walletLogin"></div>'+link('Browse videos','Clips','guestLink')+'</div></section>';
 }
@@ -1068,8 +1114,11 @@ function render({latestChat=false}={}){
       queueMicrotask(()=>openMoment(reel,null,coin));
     }else{
       document.body.classList.remove('reelsPage');$('.aboutLink').hidden=true;
-      if(communityReady||communityFailed||!shared){
-        $('main').innerHTML='<h1>Moment Coin</h1><p role="status">'+(communityFailed?'Could not load this coin.':'Coin not found.')+'</p>'+link('Back to Explore','Search');
+      paintNavigation('Moment');
+      if(sharedProfileStatus==='failed'||communityReady||!shared){
+        const failed=sharedProfileStatus==='failed'||unavailableCommunity.includes('moments');
+        $('main').innerHTML='<h1>Moment Coin</h1><p role="status">'+(failed?'Could not load this coin.':'Coin not found.')+'</p>'+
+          (failed?btn('Retry','retrySharedProfile'):'')+link('Back to Explore','Search');
       }else $('main').innerHTML='<p role="status">Loading Moment Coin…</p>';
       document.title='Moment Coin · Pulse';return;
     }
@@ -1077,13 +1126,7 @@ function render({latestChat=false}={}){
   if(!pages.includes(p))p='Clips';
   document.body.classList.toggle('reelsPage',p==='Clips');
   $('.aboutLink').hidden=p!=='Profile'||Boolean(id&&id!=='me'&&id!==myId());
-  $('.accountLink').textContent=window.pulseWallet.signed()?'Wallet':'Sign in';
-  $('nav').innerHTML=dockItems.map(([route,label,icon])=>{
-    if(route==='Clips'&&p==='Clips')return '<button type="button" class="dockItem center active" data-act="create"><span class="dockIcon" aria-hidden="true">＋</span>Create</button>';
-    const active=route===p && (route!=='Profile'||!id||id==='me');
-    const symbol=route==='Trading'?tradeSymbol:'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>';
-    return '<a href="#'+route+'" class="dockItem '+(route==='Clips'?'center ':'')+(active?'active':'')+'" '+(active?'aria-current="page"':'')+'><span class="dockIcon">'+symbol+'</span>'+label+'</a>';
-  }).join('');
+  paintNavigation(p,id);
   document.title=({Clips:id?clip(id)?.title:'Videos',Trading:id?chan(id)?.coin:'Coin markets',Profile:id?chan(id)?.name:'My profile',Search:id||'Explore',Inbox:id?chan(id)?.name+' · Inbox':'Inbox',Login:'Wallet sign-in'})[p]||p;document.title+=' · Pulse';
   const previous=p==='Clips'&&feedRoute===location.hash?activeReelWatch:null;
   activeReelWatch?.video.pause();
@@ -1714,7 +1757,7 @@ function openMoment(reel,source,existing=momentFor(reel?.id)){
       }
     }catch(e){
       if(!publish){if(previous===undefined)delete s.moments[reel.id];else s.moments[reel.id]=previous;}
-      status.textContent=e.shortMessage||e.message||'Could not save this Moment Coin.';
+      status.textContent=e.shortMessage||communityWriteError(e,'Could not save this Moment Coin.');
       const pending=useOpenFour&&readPending();
       if(pending?.transaction){
         status.insertAdjacentHTML('beforeend',' '+openFourTx(pending.transaction.hash));
@@ -1771,14 +1814,22 @@ function channelForm(next){modal('<h2>Create channel</h2><form id="channel" data
 function create(){if(!self())return channelForm('create');modal('<h2>Create video</h2><form id="upload"><label>Video title<input name="title" required maxlength="90"></label><label>Video · MP4, WebM or MOV · up to 50 MiB<input type="file" name="video" required accept="video/mp4,video/webm,video/quicktime,.mov"></label><label>Captions (optional, WebVTT)<input type="file" name="captions" accept=".vtt,text/vtt"></label><p class="uploadStatus" role="status"></p><button class="primary">Publish video</button></form>');}
 async function setSharedReaction(el,kind,target){
   if(!requireCommunityAccount()||el.disabled)return;
-  const viewer=myId(),on=!community.reactions.some(r=>r.actor===viewer&&r.kind===kind&&r.target===target);
+  const viewer=myId();
   el.disabled=true;
   try{
+    if(!communityReady||unavailableCommunity.includes('reactions')){
+      await refreshCommunity();
+      if(viewer!==myId())return;
+      if(!communityReady||unavailableCommunity.includes('reactions'))throw Error('Shared reactions could not be loaded. Try again later.');
+    }
+    const on=!community.reactions.some(r=>r.actor===viewer&&r.kind===kind&&r.target===target);
     await shared.react(kind,target,on);
     if(viewer!==myId())return;
     await refreshCommunity();
+    if(viewer!==myId())return;
+    if(unavailableCommunity.includes('reactions'))toast('Reaction saved. Refresh to see the updated count.');
     if(kind==='follow')render();else updateReelSocial(target);
-  }catch(e){toast(e.message||'Could not update. Please retry.');}
+  }catch(e){toast(communityWriteError(e,'Could not update. Please retry.'));}
   finally{el.disabled=false;}
 }
 function updateReelSocial(id){
@@ -1861,6 +1912,7 @@ if(k==='commentLike'){
   if(comment.demo||community.comments.some(c=>c.id===id)){
     const likes=s.demoCommentLikes||[];
     s.demoCommentLikes=liked?[...likes,id]:likes.filter(key=>key!==id);
+    comment.liked=liked;
   }else comment.liked=liked;
   save();el.setAttribute('aria-pressed',String(liked));return;
 }
@@ -2004,12 +2056,7 @@ async function refreshShared(){
   }))];
   s.clips=[...mapped,...s.clips.filter(c=>!c.shared||(scope&&c.owner!==scope))];
   if(changed)updateVisibleData();
-  try{if(await refreshCommunity())updateVisibleData();}
-  catch(error){
-    communityFailed=true;
-    if(path()[0]==='Moment')render();
-    console.warn('Shared community data unavailable:',error.message);
-  }
+  if(await refreshCommunity())updateVisibleData();
 }
 
 async function prepareProfilePhoto(file,x=.5,y=.5,zoom=1){
@@ -2024,7 +2071,7 @@ async function prepareProfilePhoto(file,x=.5,y=.5,zoom=1){
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=256;
     const context=canvas.getContext('2d');
-    context.fillStyle='#2a3022';
+    context.fillStyle='#202425';
     context.fillRect(0,0,256,256);
     context.drawImage(photo,(photo.naturalWidth-side)*x,(photo.naturalHeight-side)*y,side,side,0,0,256,256);
     return canvas;

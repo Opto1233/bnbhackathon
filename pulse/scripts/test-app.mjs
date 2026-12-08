@@ -16,6 +16,14 @@ const context=vm.createContext({
 });
 vm.runInContext(page.slice(0,boot),context);
 vm.runInContext(`
+for(const [hash,expected] of [
+  ['',['Clips']],['#Search/%',['Search','%']],['#Clips/%E0%A4',['Clips','%E0%A4']],
+  ['#Profile/Caf%C3%A9',['Profile','Café']],['#Search%2FLeaderboard',['Search','Leaderboard']]
+]){
+  location.hash=hash;
+  assert.deepEqual(path(),expected);
+}
+location.hash='#Search';
 for(let i=1;i<=1000;i++){
   const odd=Boolean(i%2),owner='owner-'+i,id='clip-'+i,name='Studio '+i;
   const channel={id:owner,name,coin:'COIN',shared:true,following:0,followers:[]};
@@ -156,4 +164,23 @@ const firstPosition=momentPosition(momentLedger(),'first-coin');
 assert.equal(firstPosition.owned,100000);assert.ok(firstPosition.fills[0].time);
 settleMoment('first-coin',quoteMoment(firstPosition,'sell',100000));
 assert.equal(momentBNB(BigInt(momentLedger().cash)),'10');`,context);
+await vm.runInContext(`(async () => {
+  s={...seed(),demoCommentLikes:[]};
+  const coin={id:'coin',clip:'1',actor:'alice',name:'First frame',frame_time:0};
+  const comment={id:'message',clip:'1',actor:'bob',body:'First comment'};
+  const like={id:'like',kind:'like',target:'1',actor:'bob'};
+  shared.community=async()=>({moments:[coin],comments:[comment],reactions:[],messages:[],unavailable:[]});
+  assert.equal(await refreshCommunity(),true);
+  shared.community=async()=>({reactions:[like],unavailable:['comments','messages','moments']});
+  assert.equal(await refreshCommunity(),true);
+  assert.equal(community.moments[0].name,coin.name);
+  assert.equal(community.comments[0].text,comment.body);
+  assert.deepEqual(community.reactions,[like]);
+  assert.match(momentMarket(),/Shared Moment Coins could not be refreshed/);
+  assert.equal(await refreshCommunity(),false);
+  shared.community=async()=>({moments:[],comments:[],reactions:[],messages:[],unavailable:[]});
+  assert.equal(await refreshCommunity(),true);
+  assert.deepEqual(community,{moments:[],comments:[],reactions:[],messages:[]});
+  assert.doesNotMatch(momentMarket(),/could not be refreshed/);
+})()`,context);
 console.log('10,000 UI and pricing cases passed, plus account isolation and a demo buy/sell round trip.');

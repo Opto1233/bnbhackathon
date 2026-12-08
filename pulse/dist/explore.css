@@ -1,0 +1,34 @@
+.discovery { max-width: 1180px; }
+.exploreHeader { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.exploreHeader h1 { font-size: clamp(38px, 4.8vw, 56px); letter-spacing: -.035em; }
+.exploreHeader .exploreField { width: min(100%, 340px); padding: 0; margin: 0; background: transparent; border: 0; border-bottom: 1px solid #686c69; border-radius: 0; }
+.exploreField svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.exploreField #search { min-width: 0; width: 100%; outline: none; }
+.discovery > .viewTabs { margin-top: 16px; gap: clamp(8px, 2vw, 26px); }
+.discovery > .viewTabs button { flex: none; padding-inline: 0; }
+.exploreWall { display: grid; grid-template-columns: minmax(0,1.94fr) minmax(0,1fr); gap: 32px; margin: 24px 0 32px; }
+.exploreLead .leadPoster { width: 100%; aspect-ratio: 2.1; border-radius: 0; }
+.leadPoster span { display: none; }
+.leadPoster::after { content: '▶'; position: absolute; bottom: 14px; left: 14px; display: grid; place-content: center; width: 42px; height: 42px; border-radius: 50%; color: #eeeae1; background: #101314; font-size: 16px; }
+.exploreLead h2 { margin: 16px 0 6px; font-size: clamp(30px,3.9vw,48px); line-height: 1.07; overflow-wrap: anywhere; }
+.exploreLead a { color: inherit; text-decoration: none; }
+.exploreLead a:hover { text-decoration: underline; }
+.exploreLead p { color: #b6b9b5; font-size: 14px; }
+.exploreLead p a { color: #eeeae1; }
+.leadTags { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.leadTag { background: transparent; border: 0; color: #c6b8aa; padding: 4px 0; font-size: 13px; }
+.exploreRail { padding-left: 22px; border-left: 1px solid #363b3c; }
+.exploreRail h2 { margin: 0 0 8px; font-size: 20px; }
+.exploreRail .exploreRow,.moreVideos .exploreRow { justify-content: flex-start; gap: 14px; }
+.exploreRail .exploreRow .reelThumb,.moreVideos .exploreRow .reelThumb { order: -1; width: clamp(74px,9vw,110px); height: auto; aspect-ratio: 1.5; border-radius: 2px; }
+.exploreRail .exploreTitle strong { font-size: clamp(17px,1.6vw,21px); }
+.moreVideos > div { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+@media(max-width:720px){
+  .exploreHeader { display: grid; gap: 12px; }
+  .exploreHeader .exploreField { width: 100%; }
+  .discovery > .viewTabs { gap: 18px; }
+  .exploreWall { grid-template-columns: minmax(0,1fr); gap: 24px; margin-top: 16px; }
+  .exploreLead .leadPoster { aspect-ratio: 16/9; }
+  .exploreRail { padding-left: 0; border: 0; }
+  .moreVideos > div { grid-template-columns: 1fr; }
+}

@@ -67,11 +67,22 @@ export const shared = client && {
     return true;
   },
   async community() {
-    const [moments, comments, reactions, messages] = await Promise.all([
-      momentsWithFrames(), rows('pulse_comments'), rows('pulse_reactions'),
-      userId ? rows('pulse_messages') : []
-    ]);
-    return {moments, comments, reactions, messages};
+    const reads = {
+      moments: momentsWithFrames(),
+      comments: rows('pulse_comments'),
+      reactions: rows('pulse_reactions'),
+      messages: userId ? rows('pulse_messages') : []
+    };
+    const result = { unavailable: [] };
+    await Promise.all(Object.entries(reads).map(async ([name, read]) => {
+      try {
+        result[name] = await read;
+      } catch {
+        result.unavailable.push(name);
+      }
+    }));
+    result.unavailable.sort();
+    return result;
   },
   async post(table, values) {
     const {error} = await client.from('pulse_'+table).insert(values);

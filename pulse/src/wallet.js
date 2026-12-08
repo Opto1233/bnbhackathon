@@ -230,8 +230,8 @@ function drawMarketCaps(root,fills,since,windowMs){
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   const lo=Math.min(...values),hi=Math.max(...values);
-  ctx.strokeStyle='#35373a';for(const y of [18,80,142]){ctx.beginPath();ctx.moveTo(4,y);ctx.lineTo(636,y);ctx.stroke();}
-  ctx.strokeStyle='#d6fa44';ctx.lineWidth=4;ctx.beginPath();
+  ctx.strokeStyle=getComputedStyle(root).getPropertyValue('--pulse-line').trim()||'#363b3c';for(const y of [18,80,142]){ctx.beginPath();ctx.moveTo(4,y);ctx.lineTo(636,y);ctx.stroke();}
+  ctx.strokeStyle=getComputedStyle(root).getPropertyValue('--pulse-accent').trim()||'#ec9a69';ctx.lineWidth=4;ctx.beginPath();
   values.forEach((v,i)=>{const x=8+(fills[i].time-since)*624/windowMs,y=hi===lo?80:142-(v-lo)*124/(hi-lo);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);if(values.length===1)ctx.arc(x,y,3,0,2*Math.PI);});ctx.stroke();root.append(canvas);
 }
 async function marketCapHistory(root,creator,{range,windowMs},usd){

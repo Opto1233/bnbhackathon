@@ -1,0 +1,67 @@
+.desktopNav { display: none; }
+.siteHeader .brand { gap: 7px; color: var(--pulse-text); }
+.brandBolt { width: 19px; height: 28px; fill: var(--pulse-accent); }
+.siteHeader .create {
+  border: 1px solid #636864;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--pulse-text);
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .siteHeader,
+  .reelsPage .siteHeader {
+    position: static;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: clamp(14px, 2.1vw, 28px);
+    width: 100%;
+    height: 76px;
+    padding: 0 clamp(28px, 4.2vw, 72px);
+    transform: none;
+    background: var(--pulse-bg);
+    border-bottom: 1px solid var(--pulse-line);
+  }
+  .siteHeader .brand { margin: 0; font-size: 32px; }
+  .siteHeader .desktopNav {
+    display: flex;
+    order: 0;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: flex-start;
+    gap: clamp(12px, 1.8vw, 28px);
+    overflow: visible;
+  }
+  .desktopNav a {
+    color: var(--pulse-muted);
+    background: transparent;
+    padding: 8px 0;
+    border-radius: 0;
+    font-weight: 500;
+    font-size: 15px;
+  }
+  .desktopNav a:hover, .desktopNav a[aria-current] { color: var(--pulse-text); }
+  .desktopNav a[aria-current] { font-weight: 700; }
+  .siteHeader .create, .siteHeader .aboutLink {
+    padding: 8px 12px;
+    font-size: 14px;
+    border: 1px solid #636864;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--pulse-text);
+  }
+  .siteHeader .accountLink {
+    padding: 8px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 15px;
+    color: var(--pulse-text);
+  }
+  .dock { display: none; }
+  body.reelsPage { --feed-bottom: 76px; }
+  .reelsPage main:not(:has(.feed)) { overflow-y: auto; max-height: calc(100dvh - 76px); }
+  body:has(.inboxConversation) { padding-bottom: 0; }
+}
