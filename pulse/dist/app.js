@@ -670,8 +670,11 @@ function sampleTrades(scope,now,range=marketRange,limit=4){
     // A fixed clock keeps demo fills consistent across reloads and tabs.
     const start=delay*1000;
     const latest=Math.floor((now-start)/interval);
-    // The demo starts with a day of seeded trade history.
-    const historyStart=Math.min(epoch,now)-day;
+    const seeded=sampleTradeMarkets.some(m=>m.type===type&&m.id===id)&&!localMoment;
+    const dayStart=Math.floor(Math.min(epoch,now)/day)*day;
+    const historyStart=seeded?dayStart-30*day:Math.min(epoch,now)-day;
+    const denseStart=Math.ceil((dayStart-day-start)/interval);
+    const archiveStep=Math.round(3600000/interval);
     const firstSlot=Math.ceil((Math.max(historyStart,now-marketWindows[range])-start)/interval);
     const seed=demoMetricSeed(id);
     const openingSupply=42000+seed*4200;
@@ -681,16 +684,22 @@ function sampleTrades(scope,now,range=marketRange,limit=4){
         +0.22*Math.sin(time/(109+seed*7))+0.12*Math.sin(time/(21+seed%6))+0.05*Math.sin(slot*2.39+seed);
       return Math.round(openingSupply+lot*wave);
     };
-    return Array.from({length:Math.min(limit,latest-firstSlot+1)},(_,offset)=>{
-      const slot=latest-offset;
-      const before=supplyAt(slot-1),after=supplyAt(slot);
+    // Older demo sessions trade hourly. Keep the recent session on its original tick clock.
+    const fills=[];
+    for(let slot=latest;slot>=firstSlot&&fills.length<limit;){
+      if(slot<denseStart)slot-=((slot%archiveStep)+archiveStep)%archiveStep;
+      if(slot<firstSlot)break;
+      const prior=slot>denseStart?slot-1:Math.floor((slot-1)/archiveStep)*archiveStep;
+      const before=supplyAt(prior),after=supplyAt(slot);
       const side=after>before?'buy':'sell';
       const quantity=Math.abs(after-before);
       const curve=type==='moment'?momentCurve:demoCreatorCurve;
       const amount=curve.reserve(Math.max(before,after))-curve.reserve(Math.min(before,after));
-      return {side,quantity,amount:String(amount),
-        time:start+slot*interval,sold:after,marketCap:curveMarketCap(after,curve)};
-    });
+      if(quantity)fills.push({side,quantity,amount:String(amount),
+        time:start+slot*interval,sold:after,marketCap:curveMarketCap(after,curve)});
+      slot=prior;
+    }
+    return fills;
   }).filter(fill=>fill.quantity>0).sort((a,b)=>b.time-a.time).slice(0,limit);
 }
 setInterval(()=>{
@@ -842,7 +851,7 @@ function momentMarket(now){
       return marketRow({
         name:coin.name,detail:esc(reel.title)+' · '+momentTime(coin.time)+' · '+esc(coin.launcher||'You'),
         art:frameArt(coin,reel),key:'moment-'+id,views:last(reel.views),
-        age:momentCreatedAt(coin)??(epoch-(2+demoMetricSeed(id))*3600000),action:btn('Trade',momentAction('tradeMoment',reel,coin),'marketTrade'),
+        age:isSampleMoment(reel.id,coin)?Math.floor(epoch/day)*day-30*day:momentCreatedAt(coin)??(epoch-(2+demoMetricSeed(id))*3600000),action:btn('Trade',momentAction('tradeMoment',reel,coin),'marketTrade'),
         sampleScope,onchain:Boolean(coin.openFour),stats:coin.openFour?'<small>'+openFourNetwork+' · Bonding V1</small>':sampleMarketStats(sampleScope,now)
       });
     }).join('')+'</section>';
@@ -863,7 +872,7 @@ function marketHome(){
         const sampleScope='creator-'+c.id;
         return marketRow({
         name:'$'+c.coin,detail:esc(c.name),art:c.shared||c.id==='me'?'':'background-image:url(media/'+encodeURIComponent(c.id)+'.jpg)',
-        key:c.id,marketRoute:'Trading/'+c.id,age:epoch-(5+demoMetricSeed(c.id))*3600000,
+        key:c.id,marketRoute:'Trading/'+c.id,age:sampleTradeMarkets.some(m=>m.type==='creator'&&m.id===c.id)?Math.floor(epoch/day)*day-30*day:epoch-(5+demoMetricSeed(c.id))*3600000,
         views:s.clips.filter(reel=>reel.owner===c.id).reduce((total,reel)=>total+last(reel.views),0),
         action:btn('Trade','demoCreatorTrade:'+esc(c.id),'marketTrade'),sampleScope,
         stats:sampleMarketStats(sampleScope,now)
