@@ -1,0 +1,8 @@
+name = "bnbhackathon"
+compatibility_date = "2026-12-09"
+
+[assets]
+directory = "./dist"
+
+[build]
+command = "npm ci --include=dev --no-audit --no-fund && npm run build"
