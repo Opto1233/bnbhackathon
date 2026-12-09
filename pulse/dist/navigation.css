@@ -60,8 +60,28 @@
     font-size: 15px;
     color: var(--pulse-text);
   }
-  .dock { display: none; }
-  body.reelsPage { --feed-bottom: 76px; }
-  .reelsPage main:not(:has(.feed)) { overflow-y: auto; max-height: calc(100dvh - 76px); }
-  body:has(.inboxConversation) { padding-bottom: 0; }
+
+  body.reelsPage { --feed-bottom: calc(76px + var(--dock-height)); }
+  .reelsPage main:not(:has(.feed)) { overflow-y: auto; max-height: calc(100dvh - var(--feed-bottom)); }
+
+}
+
+:root { --dock-height: calc(50px + env(safe-area-inset-bottom)); }
+.dock {
+  height: var(--dock-height);
+  box-sizing: border-box;
+  grid-template-columns: repeat(5, minmax(0, 84px));
+  align-items: stretch;
+  background: #101314;
+  backdrop-filter: none;
+  border-top: 1px solid var(--pulse-line);
+  padding: 1px 4px calc(2px + env(safe-area-inset-bottom));
+}
+.dock .dockItem { color: #a9ada9; font-weight: 750; font-size: 12px; }
+.dock .dockItem.active { color: #ef9c62; }
+.dock .center .dockIcon { background: #ef9c62; color: #241910; }
+.dock .center svg { fill: currentColor; stroke: none; }
+body:has(.inboxConversation) { padding-bottom: var(--dock-height); }
+@media (max-width: 899px) {
+  body.reelsPage { --feed-bottom: var(--dock-height); }
 }

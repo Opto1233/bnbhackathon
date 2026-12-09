@@ -1083,15 +1083,14 @@ const dockItems=[
   ['Inbox','Inbox','M3 5h18v13H3z M3 6l9 7 9-7'],
   ['Profile','Profile','M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a8 8 0 0 1 16 0v2']
 ];
-function paintNavigation(p,id){
+function paintNavigation(p){
   for(const item of document.querySelectorAll('.desktopNav a')){
     if(item.hash==='#'+p)item.setAttribute('aria-current','page');
     else item.removeAttribute('aria-current');
   }
   $('.accountLink').textContent=window.pulseWallet.signed()?'Wallet':'Sign in';
   $('.dock').innerHTML=dockItems.map(([route,label,icon])=>{
-    if(route==='Clips'&&p==='Clips')return '<button type="button" class="dockItem center active" data-act="create"><span class="dockIcon" aria-hidden="true">＋</span>Create</button>';
-    const active=route===p && (route!=='Profile'||!id||id==='me');
+    const active=route===p;
     const symbol=route==='Trading'?tradeSymbol:'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>';
     return '<a href="#'+route+'" class="dockItem '+(route==='Clips'?'center ':'')+(active?'active':'')+'" '+(active?'aria-current="page"':'')+'><span class="dockIcon">'+symbol+'</span>'+label+'</a>';
   }).join('');
@@ -1126,7 +1125,7 @@ function render({latestChat=false}={}){
   if(!pages.includes(p))p='Clips';
   document.body.classList.toggle('reelsPage',p==='Clips');
   $('.aboutLink').hidden=p!=='Profile'||Boolean(id&&id!=='me'&&id!==myId());
-  paintNavigation(p,id);
+  paintNavigation(p);
   document.title=({Clips:id?clip(id)?.title:'Videos',Trading:id?chan(id)?.coin:'Coin markets',Profile:id?chan(id)?.name:'My profile',Search:id||'Explore',Inbox:id?chan(id)?.name+' · Inbox':'Inbox',Login:'Wallet sign-in'})[p]||p;document.title+=' · Pulse';
   const previous=p==='Clips'&&feedRoute===location.hash?activeReelWatch:null;
   activeReelWatch?.video.pause();
