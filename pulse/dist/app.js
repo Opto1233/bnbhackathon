@@ -625,7 +625,7 @@ const marketDemoNotice='Charts and trades in this market are simulated.';
 const openFourExplorer='https://testnet.bscscan.com';
 const openFourNetwork=window.PULSE_CONFIG?.openFourLocalFork?'Local BSC fork':'BSC Testnet';
 const momentCreatorAllocation='The launch model reserves 10% of the total supply for the original clip creator. That share stays locked until the coin moves to the liquidity pool.';
-const marketWindows={'1m':60000,'5m':300000,'30m':1800000,'1h':3600000,'24h':86400000};
+const marketWindows={'Live':30000,'1m':60000,'5m':300000,'30m':1800000,'1h':3600000,'24h':86400000,'Week':7*day,'All-time':Infinity};
 let marketRange='1h',marketPaintedAt=0;
 const marketDemoUsdRate=600;
 const marketUsdFormatter=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:6});
@@ -670,7 +670,9 @@ function sampleTrades(scope,now,range=marketRange,limit=4){
     // A fixed clock keeps demo fills consistent across reloads and tabs.
     const start=delay*1000;
     const latest=Math.floor((now-start)/interval);
-    const firstSlot=Math.ceil((now-marketWindows[range]-start)/interval);
+    // The demo starts with a day of seeded trade history.
+    const historyStart=Math.min(epoch,now)-day;
+    const firstSlot=Math.ceil((Math.max(historyStart,now-marketWindows[range])-start)/interval);
     const seed=demoMetricSeed(id);
     const openingSupply=42000+seed*4200;
     const supplyAt=slot=>{
@@ -740,22 +742,26 @@ function marketAge(timestamp){
   if(minutes<1440)return Math.floor(minutes/60)+'h';
   return Math.floor(minutes/1440)+'d';
 }
+function marketChartStart(now,range,fills){
+  if(range!=='All-time')return now-marketWindows[range];
+  return fills.reduce((first,fill)=>Math.min(first,fill.time),now-1);
+}
 function marketStats({marketCap,holders,top10,fills,format,historyStart,liquidity,audit},now=Date.now(),range=marketRange){
-  const since=now-marketWindows[range];
+  const since=marketChartStart(now,range,fills);
   const periodFills=fills.filter(fill=>fill.time>=since&&fill.time<=now);
   const caps=periodFills.filter(fill=>fill.marketCap!=null).map(fill=>({time:fill.time,value:Number(fill.marketCap)}));
   const prices=caps.map(point=>point.value);
   const first=prices[0], lastPrice=prices.at(-1);
   const change=prices.length>1&&first>0?(lastPrice-first)/first*100:null;
   const tone=change===null?'':change<0?'negative':'positive';
-  const partial=historyStart!=null&&historyStart>since;
+  const partial=historyStart!=null&&(range==='All-time'||historyStart>since);
   let chart=marketCap==null?'<small>No market cap history</small>':
     '<svg viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="Market cap unchanged · '+range+'"><polyline points="2,16 98,16"/></svg>';
   if(prices.length){
     const low=Math.min(...prices), span=Math.max(...prices)-low;
     const points=Array.from({length:Math.min(prices.length,80)},(_,i)=>{
       const index=Math.floor(i*(prices.length-1)/Math.max(1,Math.min(prices.length,80)-1));
-      const x=2+96*(caps[index].time-since)/marketWindows[range];
+      const x=2+96*(caps[index].time-since)/(now-since);
       return [x.toFixed(2),span?(30-28*(prices[index]-low)/span).toFixed(2):16];
     });
     const drawing=points.length===1?'<circle cx="'+points[0][0]+'" cy="16" r="2.2"/>':
@@ -891,7 +897,7 @@ function marketCandles(fills,since,now){
   return [...buckets.values()];
 }
 function tradingChart(snapshot,now){
-  const since=now-marketWindows[marketRange];
+  const since=marketChartStart(now,marketRange,snapshot.fills);
   const candles=marketCandles(snapshot.fills,since,now);
   const current=Number(snapshot.marketCap);
   const low=Math.min(current,...candles.map(candle=>candle.low));
@@ -901,8 +907,8 @@ function tradingChart(snapshot,now){
   const y=value=>260*(max-value)/(max-min);
   const ticks=Array.from({length:5},(_,i)=>i/4);
   const axisNumber=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
-  const timeLabel=new Intl.DateTimeFormat('en-US',marketRange==='24h'?{month:'short',day:'numeric',hour:'numeric'}:
-    {hour:'2-digit',minute:'2-digit',...(marketRange==='1m'?{second:'2-digit'}:{})});
+  const timeLabel=new Intl.DateTimeFormat('en-US',['Week','All-time','24h'].includes(marketRange)?{month:'short',day:'numeric',hour:'numeric'}:
+    {hour:'2-digit',minute:'2-digit',...(['1m','Live'].includes(marketRange)?{second:'2-digit'}:{})});
   const grid=ticks.map(tick=>'<path d="M0 '+260*tick+'H1000 M'+1000*tick+' 0V260"/>').join('');
   const currentLine='<path class="terminalCurrentLine" d="M0 '+y(current)+'H1000"/>';
   const bars=candles.map(({slot,open,close,high,low})=>{
